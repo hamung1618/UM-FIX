@@ -16,6 +16,13 @@
   <title>Laporan Uang Masuk — Minyak &amp; Rupa-rupa</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
           onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'"></script>
+  <script>
+    try {
+      if (localStorage.getItem('tema_uang_masuk') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+      }
+    } catch (e) {}
+  </script>
   <style>
     :root {
       --bg: #0f172a;
@@ -32,7 +39,38 @@
       --red: #ef4444;
       --minyak: #3b82f6;
       --rupa: #22c55e;
+      --head: #0f172a;
+      --section: rgba(15,23,42,0.5);
+      --line: rgba(71,85,105,0.4);
+      --blue-text: #93c5fd;
+      --green-text: #86efac;
+      --amber-text: #fcd34d;
+      --purple-text: #d8b4fe;
+      --danger-text: #f87171;
+      --danger-hover: #fecaca;
+      color-scheme: dark;
     }
+    :root[data-theme="light"] {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card2: #e2e8f0;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #52617a;
+      --accent: #2563eb;
+      --accent2: #1d4ed8;
+      --head: #e8eef6;
+      --section: #f1f5f9;
+      --line: #e2e8f0;
+      --blue-text: #1d4ed8;
+      --green-text: #166534;
+      --amber-text: #92400e;
+      --purple-text: #6b21a8;
+      --danger-text: #b91c1c;
+      --danger-hover: #991b1b;
+      color-scheme: light;
+    }
+    .theme-btn { font-size: 0.85rem; line-height: 1; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -93,8 +131,8 @@
     }
     .menu-item:hover { background: var(--card2); }
     .menu-item:disabled { opacity: 0.4; cursor: not-allowed; }
-    .menu-item.danger { color: #f87171; font-weight: 600; }
-    .menu-item.danger:hover { background: rgba(239,68,68,0.2); color: #fecaca; }
+    .menu-item.danger { color: var(--danger-text); font-weight: 600; }
+    .menu-item.danger:hover { background: rgba(239,68,68,0.2); color: var(--danger-hover); }
     .menu-divider { height: 1px; background: var(--border); margin: 4px 8px; }
 
     .btn {
@@ -183,7 +221,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
     thead { position: sticky; top: 0; z-index: 2; }
     th {
-      background: #0f172a;
+      background: var(--head);
       color: var(--muted);
       font-weight: 600; font-size: 0.72rem;
       text-transform: uppercase; letter-spacing: 0.04em;
@@ -194,7 +232,7 @@
     th:first-child, th.text-left, td.text-left { text-align: left; }
     th.center, td.center { text-align: center; }
     td {
-      padding: 10px; border-bottom: 1px solid rgba(71,85,105,0.4);
+      padding: 10px; border-bottom: 1px solid var(--line);
       text-align: right; white-space: nowrap;
     }
     tr:hover td { background: rgba(59,130,246,0.06); }
@@ -206,8 +244,8 @@
       display: inline-block; padding: 2px 8px; border-radius: 6px;
       font-size: 0.72rem; font-weight: 600;
     }
-    .badge-minyak { background: rgba(59,130,246,0.2); color: #93c5fd; }
-    .badge-rupa { background: rgba(34,197,94,0.2); color: #86efac; }
+    .badge-minyak { background: rgba(59,130,246,0.2); color: var(--blue-text); }
+    .badge-rupa { background: rgba(34,197,94,0.2); color: var(--green-text); }
 
     .faded { opacity: 0.25; filter: blur(0.6px); user-select: none; }
 
@@ -348,7 +386,7 @@
     }
     .rincian-header {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 16px; background: #0f172a;
+      padding: 12px 16px; background: var(--head);
       border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap;
     }
     .rincian-header h3 { font-size: 0.95rem; font-weight: 650; }
@@ -359,12 +397,12 @@
     .rincian-section-title {
       font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
       letter-spacing: 0.04em; color: var(--muted);
-      padding: 10px 14px 6px; background: rgba(15,23,42,0.5);
+      padding: 10px 14px 6px; background: var(--section);
     }
-    .badge-lunas { background: rgba(34,197,94,0.2); color: #86efac; }
-    .badge-titip { background: rgba(245,158,11,0.2); color: #fcd34d; }
-    .badge-tf { background: rgba(59,130,246,0.2); color: #93c5fd; }
-    .badge-bg { background: rgba(168,85,247,0.2); color: #d8b4fe; }
+    .badge-lunas { background: rgba(34,197,94,0.2); color: var(--green-text); }
+    .badge-titip { background: rgba(245,158,11,0.2); color: var(--amber-text); }
+    .badge-tf { background: rgba(59,130,246,0.2); color: var(--blue-text); }
+    .badge-bg { background: rgba(168,85,247,0.2); color: var(--purple-text); }
     .empty-rincian { padding: 24px; text-align: center; color: var(--muted); font-size: 0.9rem; }
 
     footer {
@@ -402,6 +440,7 @@
       </div>
       <div class="header-actions">
         <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden="">
+        <button type="button" class="menu-btn theme-btn" id="themeBtn" onclick="toggleTheme()"></button>
         <button class="menu-btn" id="menuBtn" onclick="toggleMenu(event)" aria-label="Menu">
           <span></span><span></span><span></span>
         </button>
@@ -3060,6 +3099,25 @@
         return true;
       });
     }
+
+    // ===================== TEMA GELAP / TERANG =====================
+    function applyTheme(theme) {
+      const light = theme === 'light';
+      if (light) document.documentElement.dataset.theme = 'light';
+      else delete document.documentElement.dataset.theme;
+      const btn = document.getElementById('themeBtn');
+      btn.textContent = light ? '🌙' : '☀️';
+      const label = light ? 'Ganti ke mode gelap' : 'Ganti ke mode terang';
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      document.querySelector('meta[name="theme-color"]').content = light ? '#f1f5f9' : '#1e293b';
+    }
+    function toggleTheme() {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      applyTheme(next);
+      try { localStorage.setItem('tema_uang_masuk', next); } catch (e) {}
+    }
+    applyTheme(document.documentElement.dataset.theme);
 
     // ===================== MENU =====================
     function toggleMenu(e) {
