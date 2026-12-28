@@ -2,7 +2,7 @@
   "name": "Laporan Uang Masuk — Minyak & Rupa-rupa",
   "short_name": "Uang Masuk",
   "description": "Laporan uang masuk Minyak & Rupa-rupa harian. Data tersimpan di perangkat Anda.",
-  "start_url": "./Laporan_Uang_Masuk.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

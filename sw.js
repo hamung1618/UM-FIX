@@ -1,12 +1,13 @@
 /* Service Worker — Laporan Uang Masuk PWA */
-const CACHE_VERSION = 'um-v1.0.0';
+const CACHE_VERSION = 'um-v1.1.0';
 const CACHE_STATIC = CACHE_VERSION + '-static';
 const CACHE_CDN = CACHE_VERSION + '-cdn';
 
 const STATIC_ASSETS = [
   './',
-  './Laporan_Uang_Masuk.html',
+  './index.html',
   './manifest.json',
+  './xlsx.full.min.js',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
@@ -21,7 +22,11 @@ const CDN_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_STATIC);
-    await cache.addAll(STATIC_ASSETS.map(u => new Request(u, { cache: 'reload' })));
+    // Halaman utama wajib tersimpan; file lain yang belum ada tidak menggagalkan instalasi
+    await cache.add(new Request('./index.html', { cache: 'reload' }));
+    await Promise.allSettled(
+      STATIC_ASSETS.map(u => cache.add(new Request(u, { cache: 'reload' })))
+    );
     // Prefetch CDN (best-effort)
     try {
       const cdnCache = await caches.open(CACHE_CDN);
@@ -86,7 +91,7 @@ self.addEventListener('fetch', (event) => {
         return res;
       } catch (e) {
         // Offline fallback to main app
-        const fallback = await caches.match('./Laporan_Uang_Masuk.html');
+        const fallback = await caches.match('./index.html');
         if (fallback) return fallback;
         throw e;
       }
