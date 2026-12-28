@@ -240,6 +240,8 @@
       background: rgba(59,130,246,0.12);
       font-weight: 700; border-top: 2px solid var(--accent);
     }
+    .titip-table th, .titip-table td { border-right: 1px solid var(--border); }
+    .titip-table th { text-align: center !important; }
     .badge {
       display: inline-block; padding: 2px 8px; border-radius: 6px;
       font-size: 0.72rem; font-weight: 600;
@@ -2600,22 +2602,8 @@
       </div>
       <div id="titipSummary" class="cards" style="margin-bottom:14px"></div>
       <div class="table-wrap" style="height: calc(100vh - 310px); min-height: 400px;">
-        <table>
-          <thead>
-            <tr>
-              <th class="center">No</th>
-              <th class="text-left">Tgl Titip</th>
-              <th class="text-left">Sales</th>
-              <th class="text-left">No Faktur</th>
-              <th class="text-left">Nama Toko</th>
-              <th class="text-left">Alamat</th>
-              <th>Tagihan</th>
-              <th>Total Dibayar</th>
-              <th>Sisa</th>
-              <th class="text-left">Status</th>
-              <th class="text-left">Analisa</th>
-            </tr>
-          </thead>
+        <table class="titip-table">
+          <thead id="titipHead"></thead>
           <tbody id="titipBody"></tbody>
         </table>
       </div>
@@ -3862,7 +3850,12 @@
         }
         const toko = new Set(list.map(e => String(e.x.toko || '').trim().toUpperCase()).filter(Boolean));
         if (toko.size > 1) analisa += '. Nama toko berbeda untuk faktur ini (cek)';
-        hasil.push({ ym: awal.ym, tgl: awal.tgl, urut: awal.urut, x: awal.x, tagihan, dibayar,
+        let kumulatif = 0;
+        const cicilan = list.filter(e => e.bayar > 0).map(e => {
+          kumulatif += e.bayar;
+          return { tgl: e.tgl, nominal: e.bayar, sisa: Math.max(0, tagihan - kumulatif) };
+        });
+        hasil.push({ cicilan, ym: awal.ym, tgl: awal.tgl, urut: awal.urut, x: awal.x, tagihan, dibayar,
           sisa: lunas ? 0 : selisih, lunas, analisa });
       }
       return hasil.sort((a, b) => a.urut.localeCompare(b.urut));
@@ -3899,6 +3892,16 @@
         <div class="card cash"><div class="card-label">Belum Lunas</div><div class="card-value">${fmt(belum.length)}</div></div>
         <div class="card total"><div class="card-label">Sisa Belum Dibayar</div><div class="card-value">Rp ${fmt(belum.reduce((a, r) => a + r.sisa, 0))}</div></div>`;
 
+      // minimal 3 kelompok BAYAR; bertambah jika ada faktur yang dicicil lebih banyak
+      const n = Math.max(3, ...rows.map(r => r.cicilan.length));
+      const urutan = Array.from({ length: n }, (_, i) => i);
+      const kolom = 9 + n * 3;
+      document.getElementById('titipHead').innerHTML = `<tr>
+          ${['No', 'Tgl Titip', 'Sales', 'No Faktur', 'Nama Toko', 'Alamat', 'Tagihan'].map(t => `<th rowspan="2">${t}</th>`).join('')}
+          ${urutan.map(i => `<th colspan="3">BAYAR ${i + 1}</th>`).join('')}
+          <th rowspan="2">Sisa TITIP</th><th rowspan="2">Analisa</th>
+        </tr><tr>${urutan.map(() => '<th>Tgl Bayar</th><th>Nominal</th><th>Sisa</th>').join('')}</tr>`;
+
       renderPagination('titipPagination', 'titip', rows.length);
       const start = (pagState.titip.page - 1) * pagState.titip.size;
       let html = rows.slice(start, start + pagState.titip.size).map((r, i) => `<tr>
@@ -3909,13 +3912,15 @@
         <td class="text-left">${esc(r.x.toko)}</td>
         <td class="text-left">${esc(r.x.alamat)}</td>
         <td>${fmtCell(r.tagihan)}</td>
-        <td>${fmtCell(r.dibayar)}</td>
-        <td><strong>${fmtCell(r.sisa)}</strong></td>
-        <td class="text-left"><span class="badge ${r.lunas ? 'badge-lunas">Sudah Lunas' : 'badge-titip">Belum Lunas'}</span></td>
-        <td class="text-left">${esc(r.analisa)}</td>
+        ${urutan.map(i => {
+          const c = r.cicilan[i];
+          return c ? `<td class="center">${esc(c.tgl)}</td><td>${fmt(c.nominal)}</td><td>${fmt(c.sisa)}</td>` : '<td></td><td></td><td></td>';
+        }).join('')}
+        <td><strong>${fmt(r.sisa)}</strong></td>
+        <td class="text-left"><span class="badge ${r.lunas ? 'badge-lunas">Sudah Lunas' : 'badge-titip">Belum Lunas'}</span> ${esc(r.analisa)}</td>
       </tr>`).join('');
-      if (!rows.length) html = '<tr><td colspan="11" class="empty-rincian">Tidak ada data titip untuk filter ini.</td></tr>';
-      if (gagal.length) html += `<tr><td colspan="11" class="empty-rincian">Rincian belum terbaca untuk: ${esc(gagal.join(', '))}. Status bisa belum akurat.</td></tr>`;
+      if (!rows.length) html = `<tr><td colspan="${kolom}" class="empty-rincian">Tidak ada data titip untuk filter ini.</td></tr>`;
+      if (gagal.length) html += `<tr><td colspan="${kolom}" class="empty-rincian">Rincian belum terbaca untuk: ${esc(gagal.join(', '))}. Status bisa belum akurat.</td></tr>`;
       document.getElementById('titipBody').innerHTML = html;
     }
     const renderTitipTabDebounced = debounce(() => renderTitipTab(), 250);
