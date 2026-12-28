@@ -1,5 +1,5 @@
 /* Service Worker — Laporan Uang Masuk PWA */
-const CACHE_VERSION = 'um-v1.1.0';
+const CACHE_VERSION = 'um-v1.1.1';
 const CACHE_STATIC = CACHE_VERSION + '-static';
 const CACHE_CDN = CACHE_VERSION + '-cdn';
 

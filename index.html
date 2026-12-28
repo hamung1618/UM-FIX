@@ -4183,7 +4183,26 @@
       }
     }
 
+    // Excel kadang mencatat area sheet sampai baris 1.048.576 walau kosong.
+    // Potong area ke sel terakhir yang benar-benar berisi agar browser tidak macet.
+    function rapikanRange(ws) {
+      if (!ws || !ws['!ref']) return;
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      let r = range.s.r, c = range.s.c;
+      for (const alamat in ws) {
+        if (alamat[0] === '!') continue;
+        const v = ws[alamat].v;
+        if (v == null || v === '') continue;
+        const sel = XLSX.utils.decode_cell(alamat);
+        if (sel.r > r) r = sel.r;
+        if (sel.c > c) c = sel.c;
+      }
+      range.e = { r, c };
+      ws['!ref'] = XLSX.utils.encode_range(range);
+    }
+
     function extractFromSheet(ws) {
+      rapikanRange(ws);
       const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
       let mc = 0, mt = 0, rc = 0, rt = 0;
       let found = false;
