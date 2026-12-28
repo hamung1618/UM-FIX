@@ -492,7 +492,7 @@
         <div class="toolbar">
           <div class="toolbar-left">
             <label style="color:var(--muted);font-size:0.85rem">Filter bulan:</label>
-            <select id="filterMonth" onchange="renderAll()" data-inited="1"><option value="all">Semua Bulan</option><option value="2026-10">Oktober 2026</option></select>
+            <select id="filterMonth" onchange="renderAll()" autocomplete="off"><option value="all">Semua Bulan</option><option value="2026-10">Oktober 2026</option></select>
           </div>
           <div class="toolbar-right">
             <span id="dayCount" style="color:var(--muted);font-size:0.85rem">27 hari aktif</span>
@@ -2713,6 +2713,9 @@
       dateMonth: {}, // { prefix: { version, month } }
     };
 
+    let _bulanAwalDipilih = false;
+    let _titipBulanDipilih = false;
+
     const _flatLRU = [];
     function getFlatTxns(monthKey) {
       if (!store[monthKey]) return [];
@@ -3380,6 +3383,17 @@
       populateSectionDates('dropping');
       populateSectionDates('minyak');
       populateSectionDates('rupa');
+
+      // Saat pertama dibuka, semua filter diarahkan ke bulan terkini
+      if (!_bulanAwalDipilih && latest) {
+        ['filterMonth', 'detailMonth', 'rincianMonth', 'piutangMonth', 'droppingMonth', 'minyakMonth', 'rupaMonth'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.value = latest;
+        });
+        populateRincianDates();
+        ['piutang', 'dropping', 'minyak', 'rupa'].forEach(populateSectionDates);
+        _bulanAwalDipilih = true;
+      }
     }
 
     // ===== Gating selects (perbaikan #3) =====
@@ -3888,6 +3902,10 @@
       sel.innerHTML = '<option value="all">Semua Bulan</option>' +
         monthKeys().map(k => `<option value="${esc(k)}">${esc(store[k].label)}</option>`).join('');
       if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+      if (!_titipBulanDipilih && monthKeys().length) {
+        sel.value = monthKeys().at(-1);
+        _titipBulanDipilih = true;
+      }
 
       const status = document.querySelector('#titipStatusGroup .filter-btn.active').dataset.val;
       const q = document.getElementById('searchTitip').value.toLowerCase();
