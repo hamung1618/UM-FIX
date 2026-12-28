@@ -435,6 +435,7 @@
         <button class="tab" data-tab="rupa" onclick="switchTab('rupa')">Rupa-rupa</button>
         <button class="tab" data-tab="piutang" onclick="switchTab('piutang')">Piutang Tempo</button>
         <button class="tab" data-tab="dropping" onclick="switchTab('dropping')">Cash Dropping</button>
+        <button class="tab" data-tab="titip" onclick="switchTab('titip')">Titip</button>
         <!-- Tombol tab manage disembunyikan lewat CSS, tapi tetap ada di HTML untuk logic -->
         <button class="tab" data-tab="manage" onclick="switchTab('manage')">Kelola Bulan</button>
       </div>
@@ -2583,6 +2584,44 @@
       <div class="pagination" id="droppingPagination"></div>
     </div>
 
+    <div id="tab-titip" style="display:none">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <select id="titipMonth" onchange="pagState.titip.page=1; renderTitipTab()"><option value="all">Semua Bulan</option></select>
+          <input type="search" id="searchTitip" placeholder="Cari toko, faktur, sales..." style="min-width:180px" oninput="pagState.titip.page=1; renderTitipTabDebounced()">
+        </div>
+        <div class="toolbar-right">
+          <div class="filter-group" id="titipStatusGroup">
+            <button class="filter-btn active" data-val="all" onclick="setTitipStatus('all')">Semua</button>
+            <button class="filter-btn" data-val="belum" onclick="setTitipStatus('belum')">Belum Lunas</button>
+            <button class="filter-btn" data-val="lunas" onclick="setTitipStatus('lunas')">Sudah Lunas</button>
+          </div>
+        </div>
+      </div>
+      <div id="titipSummary" class="cards" style="margin-bottom:14px"></div>
+      <div class="table-wrap" style="height: calc(100vh - 310px); min-height: 400px;">
+        <table>
+          <thead>
+            <tr>
+              <th class="center">No</th>
+              <th class="text-left">Tgl Titip</th>
+              <th class="text-left">Sales</th>
+              <th class="text-left">No Faktur</th>
+              <th class="text-left">Nama Toko</th>
+              <th class="text-left">Alamat</th>
+              <th>Tagihan</th>
+              <th>Total Dibayar</th>
+              <th>Sisa</th>
+              <th class="text-left">Status</th>
+              <th class="text-left">Analisa</th>
+            </tr>
+          </thead>
+          <tbody id="titipBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="titipPagination"></div>
+    </div>
+
     <div id="tab-manage" style="display:none">
       <div class="section-title">📁 Upload Data Baru</div>
       <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
@@ -2653,6 +2692,7 @@
       rupa: { page: 1, size: PAGE_SIZE },
       piutang: { page: 1, size: PAGE_SIZE },
       dropping: { page: 1, size: PAGE_SIZE },
+      titip: { page: 1, size: PAGE_SIZE },
     };
 
     // ===== Versi & cache (perbaikan #2, #3) =====
@@ -3136,7 +3176,7 @@
     // ===================== TABS =====================
     async function switchTab(name) {
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
-      ['dashboard','detail','rincian','minyak','rupa','piutang','dropping','manage'].forEach(t => {
+      ['dashboard','detail','rincian','minyak','rupa','piutang','dropping','titip','manage'].forEach(t => {
         const el = document.getElementById('tab-' + t);
         if (el) el.style.display = t === name ? 'block' : 'none';
       });
@@ -3158,6 +3198,7 @@
       else if (name === 'rupa') renderProdukTab('rupa');
       else if (name === 'piutang') renderPiutangTab();
       else if (name === 'dropping') renderDroppingTab();
+      else if (name === 'titip') await renderTitipTab();
       else if (name === 'manage') renderManage();
     }
 
@@ -3202,6 +3243,7 @@
       else if (prefix === 'piutang') renderPiutangTab();
       else if (prefix === 'dropping') renderDroppingTab();
       else if (prefix === 'minyak' || prefix === 'rupa') renderProdukTab(prefix);
+      else if (prefix === 'titip') renderTitipTab();
     }
 
     // ===================== DASHBOARD =====================
@@ -3773,6 +3815,117 @@
     function renderPiutangTab() { renderSectionTab('PIUTANG', 'piutang'); }
     function renderDroppingTab() { renderSectionTab('DROPPING', 'dropping'); }
 
+    // ===================== TITIP =====================
+    // Satu baris per nomor faktur yang pernah TITIP; pembayaran dicari di semua bulan.
+    function analisaTitip() {
+      const grup = new Map();
+      for (const ym of monthKeys()) {
+        for (const d of (store[ym].days || [])) {
+          const [dd, mm] = d.tgl.split('-');
+          for (const x of (d.txns || [])) {
+            // nol di depan diabaikan (Excel kadang menghilangkannya)
+            const no = String(x.faktur || '').trim().replace(/^0+/, '');
+            if (!no) continue;
+            if (!grup.has(no)) grup.set(no, []);
+            grup.get(no).push({ x, ym, tgl: d.tgl, urut: ym + '-' + dd + mm,
+              flags: getKetFlags(x),
+              bayar: (x.mCash || 0) + (x.mTf || 0) + (x.rCash || 0) + (x.rTf || 0) });
+          }
+        }
+      }
+      const hasil = [];
+      for (const list of grup.values()) {
+        list.sort((a, b) => a.urut.localeCompare(b.urut));
+        const iTitip = list.findIndex(e => e.flags.titip);
+        if (iTitip < 0) continue;
+        const awal = list[iTitip];
+        const sesudah = list.slice(iTitip + 1);
+        const tagihan = Math.max(...list.map(e => e.x.tagihan || 0));
+        const dibayar = list.reduce((a, e) => a + e.bayar, 0);
+        const ketLunas = [awal, ...sesudah].find(e => e.flags.lunas);
+        const cukup = tagihan > 0 && dibayar >= tagihan - 1;
+        const lunas = !!ketLunas || cukup;
+        const selisih = Math.max(0, tagihan - dibayar);
+        const susulan = sesudah.filter(e => e.bayar > 0);
+        const akhir = susulan[susulan.length - 1];
+        let analisa;
+        if (lunas) {
+          const kapan = ketLunas || akhir;
+          analisa = kapan ? 'Lunas pada ' + kapan.tgl : 'Pembayaran sudah menutup tagihan';
+          if (selisih > 1) analisa += ', tetapi jumlah tercatat kurang Rp ' + fmt(selisih) + ' (cek)';
+        } else if (!tagihan) {
+          analisa = 'Nominal tagihan kosong, cek manual';
+        } else if (akhir) {
+          analisa = 'Dicicil ' + susulan.length + 'x lagi, terakhir ' + akhir.tgl;
+        } else {
+          analisa = 'Belum ada pembayaran susulan';
+        }
+        const toko = new Set(list.map(e => String(e.x.toko || '').trim().toUpperCase()).filter(Boolean));
+        if (toko.size > 1) analisa += '. Nama toko berbeda untuk faktur ini (cek)';
+        hasil.push({ ym: awal.ym, tgl: awal.tgl, urut: awal.urut, x: awal.x, tagihan, dibayar,
+          sisa: lunas ? 0 : selisih, lunas, analisa });
+      }
+      return hasil.sort((a, b) => a.urut.localeCompare(b.urut));
+    }
+
+    let _titipRun = 0;
+    async function renderTitipTab() {
+      const run = ++_titipRun;
+      const gagal = [];
+      for (const k of monthKeys()) {
+        await ensureMonthLoaded(k);
+        if (!monthHasTxns(store[k])) gagal.push(store[k].label);
+      }
+      if (run !== _titipRun) return;
+
+      const sel = document.getElementById('titipMonth');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="all">Semua Bulan</option>' +
+        monthKeys().map(k => `<option value="${esc(k)}">${esc(store[k].label)}</option>`).join('');
+      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+
+      const status = document.querySelector('#titipStatusGroup .filter-btn.active').dataset.val;
+      const q = document.getElementById('searchTitip').value.toLowerCase();
+      // ringkasan mengikuti bulan & pencarian, tidak mengikuti filter status
+      const dasar = analisaTitip().filter(r =>
+        (sel.value === 'all' || r.ym === sel.value) &&
+        (!q || [r.x.toko, r.x.faktur, r.x.sales, r.x.alamat].join(' ').toLowerCase().includes(q)));
+      const belum = dasar.filter(r => !r.lunas);
+      const rows = status === 'all' ? dasar : dasar.filter(r => r.lunas === (status === 'lunas'));
+
+      document.getElementById('titipSummary').innerHTML = `
+        <div class="card cash"><div class="card-label">Faktur Titip</div><div class="card-value">${fmt(dasar.length)}</div></div>
+        <div class="card rupa"><div class="card-label">Sudah Lunas</div><div class="card-value">${fmt(dasar.length - belum.length)}</div></div>
+        <div class="card cash"><div class="card-label">Belum Lunas</div><div class="card-value">${fmt(belum.length)}</div></div>
+        <div class="card total"><div class="card-label">Sisa Belum Dibayar</div><div class="card-value">Rp ${fmt(belum.reduce((a, r) => a + r.sisa, 0))}</div></div>`;
+
+      renderPagination('titipPagination', 'titip', rows.length);
+      const start = (pagState.titip.page - 1) * pagState.titip.size;
+      let html = rows.slice(start, start + pagState.titip.size).map((r, i) => `<tr>
+        <td class="center">${start + i + 1}</td>
+        <td class="text-left">${esc(r.tgl)}</td>
+        <td class="text-left">${esc(r.x.sales) || '—'}</td>
+        <td class="text-left">${esc(r.x.faktur)}</td>
+        <td class="text-left">${esc(r.x.toko)}</td>
+        <td class="text-left">${esc(r.x.alamat)}</td>
+        <td>${fmtCell(r.tagihan)}</td>
+        <td>${fmtCell(r.dibayar)}</td>
+        <td><strong>${fmtCell(r.sisa)}</strong></td>
+        <td class="text-left"><span class="badge ${r.lunas ? 'badge-lunas">Sudah Lunas' : 'badge-titip">Belum Lunas'}</span></td>
+        <td class="text-left">${esc(r.analisa)}</td>
+      </tr>`).join('');
+      if (!rows.length) html = '<tr><td colspan="11" class="empty-rincian">Tidak ada data titip untuk filter ini.</td></tr>';
+      if (gagal.length) html += `<tr><td colspan="11" class="empty-rincian">Rincian belum terbaca untuk: ${esc(gagal.join(', '))}. Status bisa belum akurat.</td></tr>`;
+      document.getElementById('titipBody').innerHTML = html;
+    }
+    const renderTitipTabDebounced = debounce(() => renderTitipTab(), 250);
+
+    function setTitipStatus(val) {
+      document.querySelectorAll('#titipStatusGroup .filter-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+      pagState.titip.page = 1;
+      renderTitipTab();
+    }
+
     // ===================== MANAGE =====================
     function renderManage() {
       const grid = document.getElementById('monthGrid');
@@ -3884,6 +4037,7 @@
       else if (active === 'rupa') renderProdukTab('rupa');
       else if (active === 'piutang') renderPiutangTab();
       else if (active === 'dropping') renderDroppingTab();
+      else if (active === 'titip') renderTitipTab();
       else if (active === 'manage') renderManage();
     }
 
